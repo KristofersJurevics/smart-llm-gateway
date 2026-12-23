@@ -49,7 +49,7 @@ export OLLAMA_MODEL=qwen3:0.6b
 uvicorn llm_gateway.api:app --host 127.0.0.1 --port 8088
 ```
 
-POST a prompt to `/v1/complete` using `Authorization: Bearer <team token>`. Use `GET /v1/usage` with the same credential to inspect the team's UTC-day usage and policy. Real provider mode has no synthetic success fallback. Provider URLs are fixed; model names and credentials are server-side only. No free cloud calls are implied.
+POST a prompt to `/v1/complete` (optional `json_mode: true` requests JSON-object mode from Ollama and OpenAI; Anthropic is prompt-only, and consumers must validate output) using `Authorization: Bearer <team token>`. Use `GET /v1/usage` with the same credential to inspect the team's UTC-day usage and policy. Real provider mode has no synthetic success fallback. Provider URLs are fixed; model names and credentials are server-side only. No free cloud calls are implied.
 
 ### Paid cloud providers (optional, not exercised in CI)
 

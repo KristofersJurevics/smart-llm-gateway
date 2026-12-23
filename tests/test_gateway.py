@@ -43,6 +43,20 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(calls[0][1]["max_completion_tokens"],4)
         with patch.dict(os.environ,{"ALLOW_PAID_PROVIDERS":"0"}):
             with self.assertRaises(ValueError):HTTPProvider("openai","model",key="fake")
+    def test_ollama_json_and_anthropic_contract(self):
+        calls=[]
+        def ollama(url,body,headers,timeout):
+            calls.append((url,body,headers))
+            return {"message":{"content":"{}"},"prompt_eval_count":10,"eval_count":2}
+        result=HTTPProvider("ollama","configured",transport=ollama).complete("Return JSON",10,json_mode=True)
+        self.assertEqual(result.text,"{}")
+        self.assertEqual(calls[-1][1]["format"],"json")
+        def anthropic(url,body,headers,timeout):
+            calls.append((url,body,headers))
+            return {"content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":5,"output_tokens":2}}
+        with patch.dict(os.environ,{"ALLOW_PAID_PROVIDERS":"1"}):
+            self.assertEqual(HTTPProvider("anthropic","configured",key="fake",transport=anthropic).complete("hello",5).input_tokens,5)
+        self.assertEqual(calls[-1][2]["anthropic-version"],"2023-06-01")
     def test_api(self):
         from fastapi.testclient import TestClient
         from llm_gateway.api import create_app

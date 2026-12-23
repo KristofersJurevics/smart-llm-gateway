@@ -13,6 +13,7 @@ from .providers import HTTPProvider,DemoProvider,ProviderError
 class Ask(BaseModel):
     prompt:str=Field(min_length=1,max_length=4000)
     max_tokens:int=Field(default=128,ge=1,le=512,strict=True)
+    json_mode:bool=False
 class Scenario(BaseModel):
     scenario:Literal["healthy","rate_limit","provider_outage","budget","circuit","team_isolation"]
     prompt:str=Field(default="Explain resilient routing in one sentence.",min_length=1,max_length=4000)
@@ -73,7 +74,7 @@ def create_app():
     @app.post("/v1/complete")
     def complete(body:Ask,authorization:str|None=Header(default=None)):
         team=auth(authorization)
-        try:r=g.complete(team,body.prompt,body.max_tokens)
+        try:r=g.complete(team,body.prompt,body.max_tokens,json_mode=body.json_mode)
         except LimitError as e:raise HTTPException(503 if str(e)=="rate_store_unavailable" else 429,str(e)) from None
         except ValueError as e:raise HTTPException(400,str(e)) from None
         if r["status"]!="ok":

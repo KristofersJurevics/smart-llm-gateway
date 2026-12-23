@@ -48,9 +48,10 @@ class HTTPProvider:
         if name not in {"openai","anthropic","ollama"}: raise ValueError("Unknown provider")
         if name!="ollama" and (not key or os.getenv("ALLOW_PAID_PROVIDERS")!="1"):
             raise ValueError("Paid providers require explicit operator opt-in and credentials")
-    def complete(self,prompt,max_tokens):
+    def complete(self,prompt,max_tokens,*,json_mode=False):
         if self.name=="openai":
             body={"model":self.model,"messages":[{"role":"user","content":prompt}],"max_completion_tokens":max_tokens}
+            if json_mode:body["response_format"]={"type":"json_object"}
             r=self.transport("https://api.openai.com/v1/chat/completions",body,{"Authorization":"Bearer "+self.key},self.timeout)
             try: c=Completion(r["choices"][0]["message"]["content"],usage(r["usage"]["prompt_tokens"]),usage(r["usage"]["completion_tokens"]))
             except (KeyError,IndexError,TypeError):raise ProviderError("invalid_response",True) from None
@@ -63,7 +64,9 @@ class HTTPProvider:
                 c=Completion("".join(x["text"] for x in r["content"] if x["type"]=="text"),inputs,usage(u["output_tokens"]))
             except (KeyError,TypeError):raise ProviderError("invalid_response",True) from None
         else:
-            r=self.transport("http://127.0.0.1:11434/api/chat",{"model":self.model,"messages":[{"role":"user","content":prompt}],"stream":False,"think":False,"options":{"num_predict":max_tokens}}, {},self.timeout)
+            body={"model":self.model,"messages":[{"role":"user","content":prompt}],"stream":False,"think":False,"options":{"num_predict":max_tokens}}
+            if json_mode:body["format"]="json"
+            r=self.transport("http://127.0.0.1:11434/api/chat",body,{},self.timeout)
             try: c=Completion(r["message"]["content"],usage(r["prompt_eval_count"]),usage(r["eval_count"]))
             except (KeyError,TypeError):raise ProviderError("invalid_response",True) from None
         if not isinstance(c.text,str) or not c.text.strip(): raise ProviderError("empty_response",True)
@@ -74,7 +77,7 @@ class DemoProvider:
     model="synthetic"
     def __init__(self,name,outcomes=None):
         self.name=name;self.outcomes=list(outcomes or [])
-    def complete(self,prompt,max_tokens):
+    def complete(self,prompt,max_tokens,*,json_mode=False):
         if self.outcomes:
             outcome=self.outcomes.pop(0)
             if isinstance(outcome,ProviderError): raise outcome

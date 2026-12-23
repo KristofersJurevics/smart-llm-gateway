@@ -45,7 +45,7 @@ class Gateway:
         self.lock=threading.Lock();self.counts=Counter();self.latency=Counter()
     def mark(self,provider,outcome,elapsed=0):
         with self.lock:self.counts[(provider,outcome)]+=1;self.latency[provider]+=elapsed
-    def complete(self,team,prompt,max_tokens=128):
+    def complete(self,team,prompt,max_tokens=128,*,json_mode=False):
         if team not in self.policies:raise PermissionError("unknown_team")
         if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>4000 or type(max_tokens)is not int or not 1<=max_tokens<=512:raise ValueError("Invalid request bounds")
         if not self.limiter.allow(team):raise LimitError("rate_limited")
@@ -66,7 +66,7 @@ class Gateway:
                 try:
                     with span as s:
                         if s:s.set_attribute("llm.provider",name)
-                        try: result=provider.complete(prompt,max_tokens)
+                        try: result=provider.complete(prompt,max_tokens,json_mode=True) if json_mode else provider.complete(prompt,max_tokens)
                         except ProviderError as e:
                             self.ledger.settle(rid,None if e.unknown_usage else 0,None if e.unknown_usage else 0,e.code)
                             self.circuit.result(name,True,e.transient)
