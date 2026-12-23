@@ -79,6 +79,28 @@ print(result.choices[0].message.content)
 
 The authenticated `GET /v1/models` lists `auto`, an operator-managed logical model. The gateway preserves a bounded text conversation with an optional leading system message, user/assistant history and final user message (up to 32 messages and 4,000 characters total). It reports provider-measured usage, the selected model, and response headers `X-Gateway-Provider` and `X-Gateway-Trace-Id`. Either token-limit field is supported, not both. Requests with streaming, tools, images, sampling parameters or unknown fields fail explicitly. JSON-object mode is provider-dependent: callers must validate output themselves. The native `/v1/complete` route remains available.
 
+### Smoke-test the local endpoint with curl
+
+Set `GATEWAY_TEAM_TOKEN` to the same team token configured on your local gateway. This
+example uses a fictional prompt and requires no SDK:
+
+```bash
+curl -sS -i --max-time 10 http://127.0.0.1:8088/v1/chat/completions \
+  -H "Authorization: Bearer ${GATEWAY_TEAM_TOKEN:?set your local team token}" \
+  -H 'Content-Type: application/json' \
+  --data '{"model":"auto","messages":[{"role":"user","content":"Describe a spare battery in one sentence."}],"max_completion_tokens":32}'
+
+curl -sS -i --max-time 10 http://127.0.0.1:8088/v1/chat/completions \
+  -H "Authorization: Bearer ${GATEWAY_TEAM_TOKEN:?set your local team token}" \
+  -H 'Content-Type: application/json' \
+  --data '{"model":"auto","messages":[{"role":"user","content":"Describe a spare battery in one sentence."}],"stream":true}'
+```
+
+Look for HTTP 200 on the first request, with `X-Gateway-Provider` and `X-Gateway-Trace-Id`
+in the headers and `usage` in the JSON body. Values vary with the provider. The second
+request returns HTTP 400 with `error.code` set to `unsupported_or_invalid_chat_request`,
+because streaming is unsupported.
+
 ### Paid cloud providers (optional, not exercised in CI)
 
 Set `ALLOW_PAID_PROVIDERS=1`, choose the ordered list in `GATEWAY_PROVIDER_ORDER` (e.g. `openai,anthropic,ollama`), and configure each selected cloud provider's `OPENAI_MODEL` / `ANTHROPIC_MODEL`, API key environment variable, and positive `*_INPUT_MICROUSD_PER_TOKEN` / `*_OUTPUT_MICROUSD_PER_TOKEN` integer rates based on your account's current pricing. Set an explicit nonzero daily USD-micro-unit allowance in the relevant team policy. Cloud use may incur real charges and transmit prompts to providers; enable only when authorized. No secrets belong in this repository.
