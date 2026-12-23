@@ -83,3 +83,12 @@ Tests cover fallback, circuit open/half-open, budget protection, concurrent ledg
 ## Limitations
 
 Not a managed production LLM service. No streaming, multi-turn chat, provider-specific tokenizer, distributed circuit state, request idempotency, SSO or durable external telemetry collector. The demo uses synthetic fault adapters, not paid services. The service should run behind an authenticated TLS gateway with secure secret management and production monitoring before exposing it externally.
+
+
+## Live failover screenshot
+
+![Live failover screenshot](docs/demo.jpg)
+
+The browser lab shows two injected primary failures and a successful synthetic fallback.
+
+**Observed integration:** the first CI run admitted 5 of 30 concurrent Redis requests, isolated a second team, completed an actual Ollama call after two injected failures (`READY.`), recorded 22 input and 3 output tokens, and exported three OpenTelemetry spans. Two ambiguous attempts remained reserved. [Run evidence](https://github.com/MyGitmyth/smart-llm-gateway/actions/runs/51247978540).
