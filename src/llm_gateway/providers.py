@@ -11,6 +11,7 @@ class Completion:
     text: str
     input_tokens: int
     output_tokens: int
+    finish_reason: str | None = None
 
 class ProviderError(Exception):
     def __init__(self, code: str, transient: bool, unknown_usage: bool = True):
@@ -45,29 +46,37 @@ def post(url, body, headers, timeout):
 class HTTPProvider:
     def __init__(self, name, model, *, key=None, timeout=15, transport=post):
         self.name,self.model,self.key,self.timeout,self.transport=name,model,key,timeout,transport
+        # Only an operator may select the local Ollama or Compose service endpoint.
+        # No request parameter can influence this URL.
+        self.ollama_url=os.getenv("OLLAMA_BASE_URL","http://127.0.0.1:11434").rstrip("/")+"/api/chat"
+        if name=="ollama" and self.ollama_url not in {"http://127.0.0.1:11434/api/chat","http://ollama:11434/api/chat"}:
+            raise ValueError("OLLAMA_BASE_URL must target loopback or the Compose Ollama service")
         if name not in {"openai","anthropic","ollama"}: raise ValueError("Unknown provider")
         if name!="ollama" and (not key or os.getenv("ALLOW_PAID_PROVIDERS")!="1"):
             raise ValueError("Paid providers require explicit operator opt-in and credentials")
-    def complete(self,prompt,max_tokens,*,json_mode=False):
+    def complete(self,prompt,max_tokens,*,json_mode=False,messages=None):
+        history = messages if messages is not None else [{"role":"user","content":prompt}]
         if self.name=="openai":
-            body={"model":self.model,"messages":[{"role":"user","content":prompt}],"max_completion_tokens":max_tokens}
+            body={"model":self.model,"messages":history,"max_completion_tokens":max_tokens}
             if json_mode:body["response_format"]={"type":"json_object"}
             r=self.transport("https://api.openai.com/v1/chat/completions",body,{"Authorization":"Bearer "+self.key},self.timeout)
-            try: c=Completion(r["choices"][0]["message"]["content"],usage(r["usage"]["prompt_tokens"]),usage(r["usage"]["completion_tokens"]))
+            try: c=Completion(r["choices"][0]["message"]["content"],usage(r["usage"]["prompt_tokens"]),usage(r["usage"]["completion_tokens"]),r["choices"][0].get("finish_reason"))
             except (KeyError,IndexError,TypeError):raise ProviderError("invalid_response",True) from None
         elif self.name=="anthropic":
-            body={"model":self.model,"messages":[{"role":"user","content":prompt}],"max_tokens":max_tokens}
+            body={"model":self.model,"messages":history,"max_tokens":max_tokens}
+            if history[0]["role"]=="system":
+                body["system"]=history[0]["content"]; body["messages"]=history[1:]
             r=self.transport("https://api.anthropic.com/v1/messages",body,{"x-api-key":self.key,"anthropic-version":"2023-06-01"},self.timeout)
             try:
                 # Cache accounting is explicit if returned by the API.
                 u=r["usage"]; inputs=usage(u["input_tokens"])+usage(u.get("cache_read_input_tokens",0))+usage(u.get("cache_creation_input_tokens",0))
-                c=Completion("".join(x["text"] for x in r["content"] if x["type"]=="text"),inputs,usage(u["output_tokens"]))
+                c=Completion("".join(x["text"] for x in r["content"] if x["type"]=="text"),inputs,usage(u["output_tokens"]),{"end_turn":"stop","stop_sequence":"stop","max_tokens":"length"}.get(r.get("stop_reason")))
             except (KeyError,TypeError):raise ProviderError("invalid_response",True) from None
         else:
-            body={"model":self.model,"messages":[{"role":"user","content":prompt}],"stream":False,"think":False,"options":{"num_predict":max_tokens}}
+            body={"model":self.model,"messages":history,"stream":False,"think":False,"options":{"num_predict":max_tokens}}
             if json_mode:body["format"]="json"
-            r=self.transport("http://127.0.0.1:11434/api/chat",body,{},self.timeout)
-            try: c=Completion(r["message"]["content"],usage(r["prompt_eval_count"]),usage(r["eval_count"]))
+            r=self.transport(self.ollama_url,body,{},self.timeout)
+            try: c=Completion(r["message"]["content"],usage(r["prompt_eval_count"]),usage(r["eval_count"]),{"stop":"stop","length":"length"}.get(r.get("done_reason")))
             except (KeyError,TypeError):raise ProviderError("invalid_response",True) from None
         if not isinstance(c.text,str) or not c.text.strip(): raise ProviderError("empty_response",True)
         return c

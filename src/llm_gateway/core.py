@@ -2,7 +2,7 @@
 from collections import Counter
 from dataclasses import dataclass
 from contextlib import nullcontext
-import threading,time,uuid
+import json,threading,time,uuid
 from .providers import ProviderError, Completion
 from .governance import LimitError
 
@@ -45,14 +45,23 @@ class Gateway:
         self.lock=threading.Lock();self.counts=Counter();self.latency=Counter()
     def mark(self,provider,outcome,elapsed=0):
         with self.lock:self.counts[(provider,outcome)]+=1;self.latency[provider]+=elapsed
-    def complete(self,team,prompt,max_tokens=128,*,json_mode=False):
+    def complete(self,team,prompt,max_tokens=128,*,json_mode=False,messages=None):
         if team not in self.policies:raise PermissionError("unknown_team")
         if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>4000 or type(max_tokens)is not int or not 1<=max_tokens<=512:raise ValueError("Invalid request bounds")
+        if messages is not None:
+            if (not isinstance(messages,list) or not 1<=len(messages)<=32 or
+                any(not isinstance(m,dict) or set(m)!={"role","content"} or
+                    m["role"] not in {"system","user","assistant"} or
+                    not isinstance(m["content"],str) or not m["content"].strip()
+                    for m in messages) or messages[-1]["role"]!="user" or
+                any(m["role"]=="system" for m in messages[1:]) or
+                sum(len(m["content"]) for m in messages)>4000):
+                raise ValueError("Invalid or unsupported chat history")
         if not self.limiter.allow(team):raise LimitError("rate_limited")
         policy=self.policies[team];attempts=[];trace_id=uuid.uuid4().hex
         # UTF-8 bytes plus message overhead is a deliberately conservative estimate,
         # not a provider tokenizer or a guaranteed cost cap.
-        estimated_input=len(prompt.encode("utf-8"))+128
+        estimated_input=(len(json.dumps(messages,ensure_ascii=False).encode("utf-8")) if messages is not None else len(prompt.encode("utf-8")))+128
         for route in self.routes:
             provider=route.provider;name=provider.name
             for i in range(self.retries+1):
@@ -66,7 +75,11 @@ class Gateway:
                 try:
                     with span as s:
                         if s:s.set_attribute("llm.provider",name)
-                        try: result=provider.complete(prompt,max_tokens,json_mode=True) if json_mode else provider.complete(prompt,max_tokens)
+                        try:
+                            options={}
+                            if json_mode:options["json_mode"]=True
+                            if messages is not None:options["messages"]=messages
+                            result=provider.complete(prompt,max_tokens,**options)
                         except ProviderError as e:
                             self.ledger.settle(rid,None if e.unknown_usage else 0,None if e.unknown_usage else 0,e.code)
                             self.circuit.result(name,True,e.transient)
@@ -84,7 +97,7 @@ class Gateway:
                         elapsed=time.perf_counter()-start;self.mark(name,"success",elapsed)
                         attempts.append({"provider":name,"outcome":"success","latency_ms":round(elapsed*1000,2)})
                         if s:s.set_attribute("llm.outcome","success")
-                        return {"status":"ok","trace_id":trace_id,"provider":name,"model":provider.model,"text":result.text,"input_tokens":result.input_tokens,"output_tokens":result.output_tokens,"attempts":attempts}
+                        return {"status":"ok","trace_id":trace_id,"provider":name,"model":provider.model,"text":result.text,"input_tokens":result.input_tokens,"output_tokens":result.output_tokens,"finish_reason":result.finish_reason,"attempts":attempts}
                 except Exception:
                     # Preserve the reservation on unexpected failures; never log prompt or secrets.
                     self.circuit.result(name,True);raise

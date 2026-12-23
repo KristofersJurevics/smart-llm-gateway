@@ -1,0 +1,10 @@
+.git
+.github
+.env*
+.cache
+.venv
+__pycache__
+**/__pycache__
+*.sqlite*
+dist
+build

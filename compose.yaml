@@ -5,13 +5,19 @@ services:
       REDIS_URL: redis://redis:6379
       GATEWAY_DB: /data/ledger.sqlite
       GATEWAY_PROVIDER_ORDER: ollama
-      GATEWAY_TEAMS_JSON: '{}'
+      GATEWAY_TEAMS_JSON: ${GATEWAY_TEAMS_JSON:-}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:0.6b}
       ENABLE_OTEL: '1'
     ports: ['127.0.0.1:8000:8000']
     volumes: [gateway-data:/data]
     depends_on: [redis]
   redis:
     image: redis:7-alpine
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ['local-model']
+    volumes: [ollama-data:/root/.ollama]
   prometheus:
     image: prom/prometheus:v3.5.0
     volumes: ['./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro']
@@ -29,3 +35,4 @@ services:
     depends_on: [prometheus]
 volumes:
   gateway-data:
+  ollama-data:

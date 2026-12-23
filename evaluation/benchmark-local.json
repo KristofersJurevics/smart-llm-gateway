@@ -1,0 +1,17 @@
+{
+  "mode": "synthetic, sequential, real SQLite accounting; no LLM/network/Redis/retry sleep",
+  "python": "3.12.16",
+  "platform": "Linux x86_64",
+  "healthy": {
+    "requests": 200,
+    "p50_ms": 0.36,
+    "p95_ms": 2.326,
+    "provider_attempts": 200
+  },
+  "one_failure_then_backup": {
+    "requests": 200,
+    "p50_ms": 0.714,
+    "p95_ms": 2.76,
+    "provider_attempts": 400
+  }
+}

@@ -1,14 +1,27 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "smart-llm-gateway"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first reliable LLM routing and per-team usage governance"
 requires-python = ">=3.10"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["llm", "gateway", "failover", "ollama", "observability"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Libraries",
+]
 dependencies = []
+[project.urls]
+Homepage = "https://github.com/MyGitmyth/smart-llm-gateway"
+Demo = "https://mygitmyth.github.io/MyGitmyth/demos/gateway/"
+Issues = "https://github.com/MyGitmyth/smart-llm-gateway/issues"
 [project.optional-dependencies]
-api = ["fastapi>=0.110,<1","uvicorn>=0.29,<1","httpx>=0.27,<1"]
+api = ["fastapi>=0.110,<1","uvicorn>=0.29,<1","httpx>=0.27,<1","pydantic>=2,<3"]
 redis = ["redis>=5,<8"]
 telemetry = ["opentelemetry-sdk>=1.24,<2"]
 [tool.setuptools.packages.find]
