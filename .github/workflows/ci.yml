@@ -1,0 +1,45 @@
+name: Gateway verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install ".[api]"
+      - run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: BROWSER_SCREENSHOT=demo.png python tests/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        with: {name: browser-demo, path: demo.png}
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install ".[api,redis,telemetry]"
+      - run: |
+          docker run -d --name gateway-ollama -p 127.0.0.1:11434:11434 ollama/ollama:latest
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/version; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/version
+          docker exec gateway-ollama ollama pull qwen3:0.6b
+      - run: python tests/integration_smoke.py
+      - uses: actions/upload-artifact@v4
+        with: {name: measured-integration, path: integration-results.json}
+      - if: always()
+        run: docker rm -f gateway-ollama || true

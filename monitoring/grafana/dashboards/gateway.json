@@ -1,0 +1,76 @@
+{
+  "title": "Smart LLM Gateway",
+  "uid": "smart-llm-gateway",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Attempts by outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "gateway-prom"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "sum by (provider,outcome) (increase(llm_gateway_attempts_total[5m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Successful provider responses",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "gateway-prom"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (provider) (increase(llm_gateway_attempts_total{outcome=\"success\"}[5m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Accumulated provider latency seconds",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "gateway-prom"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "llm_gateway_provider_latency_seconds_total",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  }
+}

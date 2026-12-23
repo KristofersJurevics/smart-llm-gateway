@@ -1,0 +1,31 @@
+services:
+  gateway:
+    build: .
+    environment:
+      REDIS_URL: redis://redis:6379
+      GATEWAY_DB: /data/ledger.sqlite
+      GATEWAY_PROVIDER_ORDER: ollama
+      GATEWAY_TEAMS_JSON: '{}'
+      ENABLE_OTEL: '1'
+    ports: ['127.0.0.1:8000:8000']
+    volumes: [gateway-data:/data]
+    depends_on: [redis]
+  redis:
+    image: redis:7-alpine
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes: ['./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro']
+    ports: ['127.0.0.1:9090:9090']
+    depends_on: [gateway]
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: change-this-local-only
+    volumes:
+      - './monitoring/grafana/provisioning:/etc/grafana/provisioning:ro'
+      - './monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro'
+    ports: ['127.0.0.1:3000:3000']
+    depends_on: [prometheus]
+volumes:
+  gateway-data:

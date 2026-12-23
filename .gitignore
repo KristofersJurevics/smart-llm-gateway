@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.cache/
+.venv/
+*.sqlite*
+__pycache__/
+*.egg-info/
+*.pyc
+build/
+dist/
