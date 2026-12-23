@@ -22,16 +22,20 @@ flowchart LR
     E --> T[OpenTelemetry spans]
 ```
 
-## Try the reliability lab locally
+## Try the [live reliability lab](https://mygitmyth.github.io/MyGitmyth/demos/gateway/)
+
+The public demo runs the same synthetic scenarios in a browser Python runtime; no server, API key or model download is required. [CI screenshot and integration results](https://github.com/MyGitmyth/smart-llm-gateway/actions/runs/51247978540) are published as run artifacts.
+
+## Run the reliability lab locally
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -e '.[api]'
-uvicorn llm_gateway.api:app --host 127.0.0.1 --port 8000
+uvicorn llm_gateway.api:app --host 127.0.0.1 --port 8088
 ```
 
-After the server starts, open http://127.0.0.1:8000/ on the same computer. Select a scenario: primary outage, healthy routing, team isolation, rate limits, daily budget exhaustion or circuit breaker. Every outcome is calculated by the same gateway/ledger code using clearly labeled synthetic adapters. The API docs are at the local `/docs` endpoint.
+After the server starts, open http://127.0.0.1:8088/ on the same computer. Select a scenario: primary outage, healthy routing, team isolation, rate limits, daily budget exhaustion or circuit breaker. Every outcome is calculated by the same gateway/ledger code using clearly labeled synthetic adapters. The API docs are at the local `/docs` endpoint.
 
 ## Real local provider mode
 
@@ -42,7 +46,7 @@ ollama pull qwen3:0.6b
 export GATEWAY_TEAMS_JSON='{"engineering":{"token":"replace-with-a-random-token-at-least-24-chars","daily_tokens":20000,"daily_cost_microusd":0}}'
 export GATEWAY_PROVIDER_ORDER=ollama
 export OLLAMA_MODEL=qwen3:0.6b
-uvicorn llm_gateway.api:app --host 127.0.0.1 --port 8000
+uvicorn llm_gateway.api:app --host 127.0.0.1 --port 8088
 ```
 
 POST a prompt to `/v1/complete` using `Authorization: Bearer <team token>`. Use `GET /v1/usage` with the same credential to inspect the team's UTC-day usage and policy. Real provider mode has no synthetic success fallback. Provider URLs are fixed; model names and credentials are server-side only. No free cloud calls are implied.
